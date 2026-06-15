@@ -1,0 +1,196 @@
+/* css-city — isometric projection core.
+   The single source of truth for the 3D ground-plane projection.
+
+   CRITICAL preserve-3d discipline:
+   No `overflow`, `opacity`, `filter`, `clip`, or `mask` may appear on any
+   ancestor between `.iso-scene` and the object faces — any of those silently
+   flattens the 3D context and breaks the whole scene. Keep this chain clean. */
+
+.iso-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1; /* above the sky layers, below the HUD */
+  overflow: hidden; /* clip the large projected world; safe above the 3D root */
+  /* orthographic by default (no perspective) for the cleanest builder look.
+     A perspective can be added here later as a stylistic toggle. */
+  touch-action: none;
+}
+
+/* Centered by absolute positioning + translate(-50%,-50%): this puts the
+   world's CENTER at the viewport center regardless of how far the projected
+   diamond overflows (grid/flex centering would center within the oversized
+   track instead, pushing the map off-screen). */
+.iso-world {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-style: preserve-3d;
+  /* Camera transform: center + pan (screen space), then zoom, then iso tilt,
+     then spin. translate is outermost so pan px == screen px at any zoom. */
+  transform: translate(calc(-50% + var(--pan-x, 0px)), calc(-50% + var(--pan-y, 0px))) scale(var(--zoom))
+    rotateX(var(--iso-tilt)) rotateZ(var(--spin));
+  transition: transform var(--t-camera) var(--ease-calm);
+  /* will-change is added on .iso-world ONLY during an active camera gesture
+     (see .is-gesturing) and removed afterwards — never left on. */
+}
+
+.iso-world.is-gesturing,
+.iso-cursor-layer.is-gesturing {
+  will-change: transform;
+  transition: none; /* follow the gesture directly; snap eases handle the rest */
+}
+
+/* The build cursor's own 3D layer: a sibling of .iso-world that mirrors the
+   exact camera transform (same inherited --pan/--zoom/--spin vars, set on
+   .iso-scene) and the same box size, so its local cell coordinates line up with
+   the ground. Because it is a SEPARATE preserve-3d context, moving the cursor
+   inside it never re-rasters the scene's thousands of faces. Sits on top of the
+   world (later in DOM) and is pointer-transparent so picking still hits ground. */
+.iso-cursor-layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--tile) * var(--grid-cols));
+  height: calc(var(--tile) * var(--grid-rows));
+  pointer-events: none;
+  transform-style: preserve-3d;
+  transform: translate(calc(-50% + var(--pan-x, 0px)), calc(-50% + var(--pan-y, 0px))) scale(var(--zoom))
+    rotateX(var(--iso-tilt)) rotateZ(var(--spin));
+  transition: transform var(--t-camera) var(--ease-calm);
+}
+
+/* The flat ground plane — a SINGLE element. Its background draws the grass and
+   the tile grid (faint lines every --tile), so there are no per-tile nodes.
+   One uniform cursor here means it never flickers as the pointer moves. */
+.iso-ground {
+  position: relative;
+  width: calc(var(--tile) * var(--grid-cols));
+  height: calc(var(--tile) * var(--grid-rows));
+  transform-style: preserve-3d;
+  cursor: default;
+  background-color: var(--c-grass);
+  /* grass with faint grid lines every --tile — reads clearly as a tile grid
+     with zero extra DOM nodes. */
+  background-image:
+    linear-gradient(90deg, rgba(40, 70, 40, 0.13) 0 1px, transparent 1px var(--tile)),
+    linear-gradient(0deg, rgba(40, 70, 40, 0.13) 0 1px, transparent 1px var(--tile));
+  background-size: var(--tile) var(--tile);
+}
+.iso-ground.has-tool {
+  cursor: crosshair;
+}
+.iso-ground.can-pan {
+  cursor: grab;
+}
+.iso-ground.is-panning {
+  cursor: grabbing;
+}
+
+/* ---- Build cursor: a single highlight quad at the hovered cell ----
+   Replaces per-tile hover classes (which forced 1024 class re-evaluations on
+   every pointermove). One element, positioned by the renderer. */
+.iso-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tile);
+  height: var(--tile);
+  pointer-events: none;
+  /* Positioned via transform (see BuildCursor.vue). Own compositor layer so its
+     movement is a GPU transform, not a re-raster of the 3D scene behind it. */
+  will-change: transform;
+  transform: translate3d(0, 0, 0.5px); /* hair above ground so it's never z-fought */
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--c-accent), white 10%);
+  background: color-mix(in srgb, var(--c-accent) 28%, transparent);
+  /* No position transition: it would re-dirty a frame every frame while the
+     pointer sweeps across cells, forcing a full-scene composite each time. The
+     cursor snaps per cell instead — only the rare cell-crossing costs a frame. */
+}
+.iso-cursor.is-blocked {
+  border-color: #d4674a;
+  background: color-mix(in srgb, #d4674a 26%, transparent);
+}
+
+/* ---- Zone / land-value decal layer ----
+   ONE element per layer (not one per cell): a single tile-sized quad at the grid
+   origin whose box-shadow list paints a coloured quad at every relevant cell.
+   N per-cell nodes → 1, so the compositor re-blends one layer (not hundreds)
+   each frame day/night animates. Lifted a hair above the ground to avoid
+   z-fighting the grass; semi-transparency comes from the shadow colours (NOT
+   `opacity`, which would flatten the 3D context). pointer-events:none keeps cell
+   picking on the one stable ground hit-target.
+   The element's own box is transparent — only its box-shadows are visible. */
+.iso-decal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tile);
+  height: var(--tile);
+  background: transparent;
+  pointer-events: none;
+}
+.iso-decal--zone {
+  transform: translateZ(0.6px);
+}
+/* lifted a touch higher so it reads over zone tints when both are shown */
+.iso-decal--landvalue {
+  transform: translateZ(0.9px);
+}
+
+/* ---- Object wrapper ----
+   Zero pointer area on the wrapper so transparent regions pass clicks through
+   to whatever is visually behind; only the faces themselves are interactive
+   (and even those are disabled in build mode). */
+.iso-object {
+  position: absolute;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+/* ---- Grow: the box rises/settles by scaling on Z about the ground plane.
+   A TRANSITION (not a keyframe animation) is used deliberately: CSS animations
+   restart whenever an element is moved in the DOM, and the scene re-sorts (and
+   thus reorders DOM nodes) on every camera rotation — which made grown
+   buildings collapse and re-grow. A transition only runs when its value
+   actually changes, so DOM moves leave grown buildings untouched. The scaleZ
+   value is driven by the renderer (small → 1 on first appearance / stage-up). */
+.iso-object__grow {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50% 0;
+  transition: transform var(--t-grow) var(--ease-settle);
+}
+
+/* A single extruded box (main body or a decoration). */
+.iso-box {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* ---- Generic extruded faces ----
+   Fronts point outward (see GameObject), so backface-visibility culls the ~2
+   away-facing walls of each convex box: fewer painted faces, no effect on the
+   visible result. Origin is the top-left corner. */
+.iso-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  backface-visibility: hidden;
+}
+
+/* ---- Reduced motion: snap everything, no transitions ---- */
+@media (prefers-reduced-motion: reduce) {
+  .iso-world,
+  .iso-cursor-layer,
+  .iso-object,
+  .iso-object__grow,
+  .iso-cursor,
+  .iso-face {
+    transition: none !important;
+    animation: none !important;
+  }
+}

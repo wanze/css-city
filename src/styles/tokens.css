@@ -1,0 +1,113 @@
+/* css-city design system — design tokens.
+   Hand-rolled custom properties. No framework. */
+
+:root {
+  /* ---- Palette: calm, slightly desaturated daytime city ---- */
+  --c-sky-top: #aee0f2;
+  --c-sky-bottom: #e8f6fb;
+
+  --c-grass: #8fcb6d;
+  --c-grass-edge: #6fb152;
+
+  --c-road: #6b7280;
+  --c-road-line: #cfd4da;
+
+  --c-water: #6db7e0;
+
+  --c-tree-leaf: #4f9d5b;
+  --c-tree-trunk: #8a5a3b;
+
+  --c-house-wall: #f1d9b5;
+  --c-house-roof: #d98b6f;
+
+  --c-cottage-wall: #ecb792;
+  --c-cottage-roof: #b35e44;
+
+  --c-apartment-wall: #c9d2dc;
+  --c-apartment-roof: #8b97a6;
+
+  --c-shop-wall: #6cc0bd;
+  --c-shop-roof: #b8514f;
+
+  --c-office-wall: #9fb6cc;
+  --c-office-roof: #5f7488;
+
+  --c-industry-wall: #c4b291;
+  --c-industry-roof: #8f7d5e;
+  --c-industry-dark: #6f5f44;
+
+  /* Zone tints (classic SimCity: R green · C blue · I amber) */
+  --c-zone-r: #4fb05f;
+  --c-zone-c: #3f93d6;
+  --c-zone-i: #e0a82f;
+  /* muted fill for negative (oversupplied) RCI demand */
+  --c-rci-low: #c2603f;
+
+  /* land-value overlay: desirable (green) ↔ blighted (red) */
+  --c-lv-good: #3fa45a;
+  --c-lv-bad: #d4674a;
+
+  --c-power: #f2c14e;
+  --c-power-dark: #c9952f;
+
+  --c-watertower: #7fb4d6;
+
+  --c-pine: #3f7d52;
+  --c-pond: #5aa9d6;
+
+  /* HUD / chrome */
+  --c-panel: rgba(248, 251, 253, 0.95);
+  --c-panel-border: rgba(60, 80, 100, 0.18);
+  --c-text: #243240;
+  --c-text-muted: #5b6b78;
+  --c-accent: #3b9d6e;
+  --c-accent-soft: rgba(59, 157, 110, 0.14);
+
+  /* ---- Geometry ---- */
+  --tile: 48px; /* base tile size in px (pre-projection) */
+  --level: 22px; /* height of one vertical "level" unit */
+  --grid-cols: 32;
+  --grid-rows: 32;
+
+  /* projection */
+  --iso-tilt: 60deg; /* rotateX — 2:1 video-game isometric */
+  --spin: 45deg; /* rotateZ — camera orientation (driven by JS) */
+  --zoom: 0.62; /* world scale (driven by JS); fits a 32² city */
+
+  /* ---- Motion (calm) ---- */
+  --ease-settle: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-calm: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --t-camera: 600ms;
+  --t-grow: 900ms;
+  --t-hover: 140ms;
+
+  /* ---- Typography ---- */
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-sm: 12px;
+  --fs-md: 14px;
+  --fs-lg: 18px;
+
+  /* ---- Elevation ---- */
+  --shadow-panel: 0 6px 22px rgba(30, 50, 70, 0.18);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--c-text);
+  background: linear-gradient(180deg, var(--c-sky-top) 0%, var(--c-sky-bottom) 70%);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
